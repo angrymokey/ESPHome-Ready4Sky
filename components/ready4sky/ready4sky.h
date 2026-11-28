@@ -18,7 +18,6 @@
 #include <esp_bt_defs.h>
 
 namespace esphome {
-namespace ready4sky {
 
 inline std::string format_hex_pretty(const uint8_t *data, size_t length) {
   if (length == 0 || data == nullptr) {
@@ -31,6 +30,8 @@ inline std::string format_hex_pretty(const uint8_t *data, size_t length) {
 inline std::string format_hex_pretty(const std::vector<uint8_t> &data) {
   return format_hex_pretty(data.data(), data.size());
 }
+
+namespace ready4sky {
 
 #define BLE_BUFF_SIZE 24
 
