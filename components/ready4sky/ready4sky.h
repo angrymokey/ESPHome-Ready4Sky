@@ -20,6 +20,18 @@
 namespace esphome {
 namespace ready4sky {
 
+inline std::string format_hex_pretty(const uint8_t *data, size_t length) {
+  if (length == 0 || data == nullptr) {
+    return "";
+  }
+  std::vector<char> buf(length * 3 + 1, '\0');
+  return std::string(esphome::format_hex_pretty_to(buf.data(), buf.size(), data, length));
+}
+
+inline std::string format_hex_pretty(const std::vector<uint8_t> &data) {
+  return format_hex_pretty(data.data(), data.size());
+}
+
 #define BLE_BUFF_SIZE 24
 
 enum class DrvState {
@@ -148,5 +160,4 @@ extern R4SEngine *global_r4s_engine;
 }  // namespace esphome
 
 #endif
-
 
