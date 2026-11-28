@@ -16,7 +16,6 @@ from esphome.const import (
     ICON_BLUETOOTH,
     STATE_CLASS_MEASUREMENT,
     UNIT_DECIBEL_MILLIWATT,
-    UNIT_GRAMS,
 )
 
 CODEOWNERS = ["@angrymokey"]
@@ -33,6 +32,7 @@ MODEL_TYPE = {
 
 MULTI_CONF = 5
 CONF_INFORM = "informing"
+UNIT_GRAMS = "g"
 
 CONFIG_SCHEMA = (
     cv.Schema(
