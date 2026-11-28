@@ -46,6 +46,20 @@ static esp_bt_uuid_t r4s_rx_char_uuid{
     }
 };
 
+// SkyScales RS-741S-E Service 0x780A & Notify Char 0x8AA2
+static esp_bt_uuid_t scales_service_uuid{
+    .len = ESP_UUID_LEN_16,
+    .uuid = {
+      .uuid16 = 0x780A,
+    }
+};
+static esp_bt_uuid_t scales_rx_char_uuid{
+    .len = ESP_UUID_LEN_16,
+    .uuid = {
+      .uuid16 = 0x8AA2,
+    }
+};
+
 static esp_bt_uuid_t r4s_notify_descr_uuid = {
     .len = ESP_UUID_LEN_16,
     .uuid = {
@@ -91,7 +105,6 @@ bool R4SEngine::ble_setup_() {
   }
 #else
   if (esp_bt_controller_get_status() != ESP_BT_CONTROLLER_STATUS_ENABLED) {
-    // start bt controller
     if (esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_IDLE) {
       esp_bt_controller_config_t cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
       err = esp_bt_controller_init(&cfg);
@@ -166,7 +179,6 @@ void R4SEngine::start_scan() {
     return;
   this->scan_dev_count = 0;
   esp_ble_gap_set_scan_params(&this->scan_params_);
-//  ESP_LOGD(TAG, "Start scan...");
   this->set_timeout("scan", this->scan_duration_*2000, []() {
       ESP_LOGW(TAG, "BLE scan never terminated, rebooting to restore BLE stack...");
       App.reboot();
@@ -176,7 +188,6 @@ void R4SEngine::start_scan() {
 void R4SEngine::gap_event_handler_( esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param ) {
   switch(event) {
     case ESP_GAP_BLE_SET_LOCAL_PRIVACY_COMPLETE_EVT: {
-//      ESP_LOGD(TAG, "(%d) GAP_BLE_SET_LOCAL_PRIVACY_COMPLETE", event);
       if (param->local_privacy_cmpl.status != ESP_BT_STATUS_SUCCESS) {
         ESP_LOGE(TAG, "Config local privacy failed, error = %X", param->local_privacy_cmpl.status);
         break;
@@ -185,7 +196,6 @@ void R4SEngine::gap_event_handler_( esp_gap_ble_cb_event_t event, esp_ble_gap_cb
       break;
     }
     case ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT: {
-//      ESP_LOGD(TAG, "(%d) GAP_BLE_SCAN_PARAM_SET_COMPLETE", event);
       if(param->scan_param_cmpl.status != ESP_BT_STATUS_SUCCESS) {
         ESP_LOGE(TAG, "Set scan param failed, error = %X", param->scan_param_cmpl.status);
         break;
@@ -194,22 +204,20 @@ void R4SEngine::gap_event_handler_( esp_gap_ble_cb_event_t event, esp_ble_gap_cb
       break;
     }
     case ESP_GAP_BLE_SCAN_START_COMPLETE_EVT: {
-//      ESP_LOGD(TAG, "(%d) GAP_BLE_SCAN_START_COMPLETE", event);
       if (param->scan_start_cmpl.status != ESP_BT_STATUS_SUCCESS)
         ESP_LOGE(TAG, "Scan start failed, error = %X", param->scan_start_cmpl.status);
       else
         global_r4s_engine->is_scaned_ = true;
-  	  break;
-  	}
+      break;
+    }
     case ESP_GAP_BLE_SCAN_RESULT_EVT: {
-//      ESP_LOGD(TAG, "(%d) GAP_BLE_SCAN_RESULT", event);
       switch (param->scan_rst.search_evt) {
         case ESP_GAP_SEARCH_INQ_RES_EVT: {
           uint64_t rst_address = ble_addr_to_uint64(param->scan_rst.bda);
           uint8_t *rst_name;
           uint8_t rst_name_len = 0;
           rst_name = esp_ble_resolve_adv_data(param->scan_rst.ble_adv,
-			               ESP_BLE_AD_TYPE_NAME_CMPL, &rst_name_len);
+                           ESP_BLE_AD_TYPE_NAME_CMPL, &rst_name_len);
           std::string rst_model = std::string(reinterpret_cast<const char *>(rst_name), rst_name_len);
           bool is_present = false;
           bool is_busy = true;
@@ -277,7 +285,6 @@ void R4SEngine::gap_event_handler_( esp_gap_ble_cb_event_t event, esp_ble_gap_cb
       break;
     }
     case ESP_GAP_BLE_SCAN_STOP_COMPLETE_EVT: {
-//      ESP_LOGD(TAG, "(%d) GAP_BLE_SCAN_STOP_COMPLETE", event);
       if(param->scan_stop_cmpl.status != ESP_BT_STATUS_SUCCESS) {
         ESP_LOGE(TAG, "Scan stop failed, error = %X", param->scan_stop_cmpl.status);
         break;
@@ -299,8 +306,7 @@ void R4SEngine::gap_event_handler_( esp_gap_ble_cb_event_t event, esp_ble_gap_cb
             ESP_LOGI(TAG, "   Name: %s  MAC: %s  RSSI: %d dBm", 
                   nsd.name.c_str(), global_r4s_engine->address_str(nsd.address).c_str(), nsd.rssi);
           }
-//          if(global_r4s_engine->new_scan_dev_.size() > 3)
-            global_r4s_engine->new_scan_dev_.clear();
+          global_r4s_engine->new_scan_dev_.clear();
         }
         global_r4s_engine->start_scan();
         break;
@@ -308,7 +314,6 @@ void R4SEngine::gap_event_handler_( esp_gap_ble_cb_event_t event, esp_ble_gap_cb
       break;
     }
     case ESP_GAP_BLE_AUTH_CMPL_EVT: {
-//      ESP_LOGD(TAG, "(%d) GAP_BLE_AUTH_CMPL", event);
       if (!param->ble_security.auth_cmpl.success) {
         ESP_LOGE(TAG, "Fail reason = 0x%X",param->ble_security.auth_cmpl.fail_reason);
       } 
@@ -327,7 +332,6 @@ void R4SEngine::gap_event_handler_( esp_gap_ble_cb_event_t event, esp_ble_gap_cb
       break;
     }
     case ESP_GAP_BLE_KEY_EVT: {
-//      ESP_LOGD(TAG, "(%d) GAP_BLE_KEY", event);
       uint8_t kt = param->ble_security.ble_key.key_type;
       ESP_LOGD(TAG, "Security Key Type = (0x%02X) ESP_LE_KEY_%s%s", kt,
             ((!kt)?"NONE":((kt & 0x0F)?"P":"L")),
@@ -378,7 +382,6 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
   uint8_t  gatt_err = 0;
   switch (event) {
     case ESP_GATTC_REG_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_REG AppID:%d", event, this->app_id);
       if (param->reg.status == ESP_GATT_OK) {
         this->gattc_if = esp_gattc_if;
         esp_ble_gap_config_local_privacy(true);
@@ -388,35 +391,16 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
       break;
     }
     case ESP_GATTC_CONNECT_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_CONNECT AppID:%d", event, this->app_id);
-      esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_ONLY;
-//      esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_MITM;
-//      esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_MITM_BOND;
-      esp_ble_gap_set_security_param(ESP_BLE_SM_AUTHEN_REQ_MODE, &auth_req, sizeof(uint8_t));
-      
-      esp_ble_io_cap_t iocap = ESP_IO_CAP_NONE;
-      esp_ble_gap_set_security_param(ESP_BLE_SM_IOCAP_MODE, &iocap, sizeof(uint8_t));
-      
-//      uint8_t key_size = 16;
-//      esp_ble_gap_set_security_param(ESP_BLE_SM_MAX_KEY_SIZE, &key_size, sizeof(uint8_t));
-      
-//      uint8_t init_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
-//      esp_ble_gap_set_security_param(ESP_BLE_SM_SET_INIT_KEY, &init_key, sizeof(uint8_t));
-    
-//      uint8_t rsp_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
-//      esp_ble_gap_set_security_param(ESP_BLE_SM_SET_RSP_KEY, &rsp_key, sizeof(uint8_t));
-      
-//      uint8_t oob_support = ESP_BLE_OOB_DISABLE;
-//      esp_ble_gap_set_security_param(ESP_BLE_SM_OOB_SUPPORT, &oob_support, sizeof(uint8_t));
-      
-      esp_ble_set_encryption(param->connect.remote_bda, ESP_BLE_SEC_ENCRYPT);
-      
-      
-//      esp_ble_set_encryption(param->connect.remote_bda, ESP_BLE_SEC_ENCRYPT_MITM);
+      if (!this->is_scales) {
+        esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_ONLY;
+        esp_ble_gap_set_security_param(ESP_BLE_SM_AUTHEN_REQ_MODE, &auth_req, sizeof(uint8_t));
+        esp_ble_io_cap_t iocap = ESP_IO_CAP_NONE;
+        esp_ble_gap_set_security_param(ESP_BLE_SM_IOCAP_MODE, &iocap, sizeof(uint8_t));
+        esp_ble_set_encryption(param->connect.remote_bda, ESP_BLE_SEC_ENCRYPT);
+      }
       break;
     }
     case ESP_GATTC_OPEN_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_OPEN AppID:%d", event, this->app_id);
       if (param->open.status != ESP_GATT_OK) {
         ESP_LOGE(TAG, "Connect to %s failed, status=%d", 
             this->parent()->address_str(this->address).c_str(), param->open.status);
@@ -434,27 +418,22 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
       break;
     }
     case ESP_GATTC_CFG_MTU_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_CFG_MTU AppID:%d", event, this->app_id);
       if (param->cfg_mtu.status != ESP_GATT_OK) {
         ESP_LOGE(TAG, "cfg_mtu to %s failed, status %d", 
             this->parent()->address_str(this->address).c_str(), param->cfg_mtu.status);
         gatt_err = 1;
         break;
       }
-      esp_ble_gattc_search_service(this->gattc_if, this->conn_id, &r4s_service_uuid);//nullptr);
+      esp_ble_gattc_search_service(this->gattc_if, this->conn_id,
+          this->is_scales ? &scales_service_uuid : &r4s_service_uuid);
       break;
     }
     case ESP_GATTC_SEARCH_RES_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_SEARCH_RES AppID:%d", event, this->app_id);
       this->service_start_handle = param->search_res.start_handle;
       this->service_end_handle = param->search_res.end_handle;
-//      ESP_LOGD(TAG, "UUID: %s, start handle: 0x%X, end handle: 0x%X.", 
-//            this->uuid_to_string(param->search_res.srvc_id.uuid).c_str(),
-//            param->search_res.start_handle, param->search_res.end_handle);
       break;
     }
     case ESP_GATTC_SEARCH_CMPL_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_SEARCH_CMPL AppID:%d", event, this->app_id);
       if (param->search_cmpl.status != ESP_GATT_OK){
         ESP_LOGE(TAG, "search_cmpl to %s failed, status %d", 
             this->parent()->address_str(this->address).c_str(), param->search_cmpl.status);
@@ -470,26 +449,25 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
         gatt_err = 1;
         break;
       }
-      uint16_t count_tx = count;
       esp_gattc_char_elem_t char_elem_result;
-      status = esp_ble_gattc_get_char_by_uuid( this->gattc_if, this->conn_id,
-              this->service_start_handle, this->service_end_handle,
-              r4s_tx_char_uuid, &char_elem_result, &count_tx);
-      if ((status != ESP_GATT_OK) || (count_tx == 0)){
-        ESP_LOGE(TAG, "TX: get_char_by_uuid error or not present");
-        gatt_err = 1;
-        break;
-      }
-      if (char_elem_result.properties & ESP_GATT_CHAR_PROP_BIT_WRITE) {
-        this->tx_char_handle = char_elem_result.char_handle;
-//        ESP_LOGD(TAG, "UUID: %s, TX handle: 0x%X.",
-//              this->uuid_to_string(r4s_tx_char_uuid).c_str(),
-//              this->tx_char_handle);
+      if (!this->is_scales) {
+        uint16_t count_tx = count;
+        status = esp_ble_gattc_get_char_by_uuid( this->gattc_if, this->conn_id,
+                this->service_start_handle, this->service_end_handle,
+                r4s_tx_char_uuid, &char_elem_result, &count_tx);
+        if ((status != ESP_GATT_OK) || (count_tx == 0)){
+          ESP_LOGE(TAG, "TX: get_char_by_uuid error or not present");
+          gatt_err = 1;
+          break;
+        }
+        if (char_elem_result.properties & ESP_GATT_CHAR_PROP_BIT_WRITE) {
+          this->tx_char_handle = char_elem_result.char_handle;
+        }
       }
       uint16_t count_rx = count;
       status = esp_ble_gattc_get_char_by_uuid( this->gattc_if, this->conn_id,
               this->service_start_handle, this->service_end_handle,
-              r4s_rx_char_uuid, &char_elem_result, &count_rx);
+              this->is_scales ? scales_rx_char_uuid : r4s_rx_char_uuid, &char_elem_result, &count_rx);
       if ((status != ESP_GATT_OK) || (count_rx == 0)){
         ESP_LOGE(TAG, "RX: get_char_by_uuid error or not present");
         gatt_err = 1;
@@ -497,15 +475,11 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
       }
       if (char_elem_result.properties & ESP_GATT_CHAR_PROP_BIT_NOTIFY) {
         this->rx_char_handle = char_elem_result.char_handle;
-//        ESP_LOGD(TAG, "UUID: %s, RX handle: 0x%X.",
-//              this->uuid_to_string(r4s_rx_char_uuid).c_str(),
-//              this->rx_char_handle);
         esp_ble_gattc_register_for_notify(this->gattc_if, this->remote_bda, this->rx_char_handle);
       }
       break;
     }
     case ESP_GATTC_REG_FOR_NOTIFY_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_REG_FOR_NOTIFY AppID:%d", event, this->app_id);
       if (param->reg_for_notify.status != ESP_GATT_OK) {
         ESP_LOGE(TAG, "reg_for_notify to %s failed, status %d",
             this->parent()->address_str(this->address).c_str(), param->reg_for_notify.status);
@@ -544,7 +518,6 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
       break;
     }
     case ESP_GATTC_WRITE_DESCR_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_WRITE_DESCR AppID:%d", event, this->app_id);
       if (param->write.status != ESP_GATT_OK){
         ESP_LOGE(TAG, "write_descr to %s failed, status %d",
             this->parent()->address_str(this->address).c_str(), param->write.status);
@@ -552,14 +525,15 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
         break;
       }
       this->device_online_();
+      if (this->is_scales) {
+        this->set_state(DrvState::ESTABLISHED);
+        global_r4s_engine->start_scan();
+      }
       break;
     }
     case ESP_GATTC_WRITE_CHAR_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_WRITE_CHAR AppID:%d", event, this->app_id);
       if (param->write.status != ESP_GATT_OK){
         ESP_LOGE(TAG, "Write char error = %d", param->write.status);
-//        if (param->write.status == 5)
-//          esp_ble_remove_bond_device(this->remote_bda);
         gatt_err = 1;
       }
       else {
@@ -569,7 +543,6 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
       break;
     }
     case ESP_GATTC_NOTIFY_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_NOTIFY AppID:%d", event, this->app_id);
       if ((param->notify.is_notify) && (param->notify.handle == this->rx_char_handle)) {
         auto now = global_r4s_engine->get_time()->now();
         if (now.is_valid()) {
@@ -590,11 +563,9 @@ void R4SDriver::gattc_event_handler( esp_gattc_cb_event_t event, esp_gatt_if_t e
       break;
     }
     case ESP_GATTC_DISCONNECT_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_DISCONNECT AppID:%d", event, this->app_id);
       break;
     }
     case ESP_GATTC_CLOSE_EVT: {
-//      ESP_LOGD(TAG, "(%d) GATTC_CLOSE AppID:%d", event, this->app_id);
       this->device_offline_();
       this->set_state(DrvState::IDLE);
       global_r4s_engine->start_scan();
@@ -640,6 +611,3 @@ std::string R4SDriver::uuid_to_string(esp_bt_uuid_t ud) {
 }  // namespace esphome
 
 #endif
-
-
-
