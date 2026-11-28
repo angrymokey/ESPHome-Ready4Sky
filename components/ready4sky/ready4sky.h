@@ -90,6 +90,7 @@ class R4SDriver {
     std::string usr_model = ""; // User specified model
     std::string mnf_model = ""; // Model specified by the manufacturer
     uint8_t type = 0;
+    bool    is_scales = false;
     
     bool    is_authorize = false;
     bool    conf_error = true;
@@ -161,4 +162,3 @@ extern R4SEngine *global_r4s_engine;
 }  // namespace esphome
 
 #endif
-
